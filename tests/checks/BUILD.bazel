@@ -1,0 +1,9 @@
+# Byte-level checks of flash images, shared by this module's tests and the
+# example workspaces (sh_test srcs).
+exports_files(
+    [
+        "bytes_at.sh",
+        "contains_string.sh",
+    ],
+    visibility = ["//visibility:public"],
+)

@@ -1,0 +1,25 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//platformio:defs.bzl", "pio_uf2_image")
+
+# pio_uf2_image end to end on a minimal HEX at the nRF52840 S140 v6 app start.
+pio_uf2_image(
+    name = "minimal",
+    family = "0xADA52840",
+    hex = "minimal.hex",
+)
+
+[
+    sh_test(
+        name = name,
+        srcs = ["//tests/checks:bytes_at.sh"],
+        args = ["$(rootpath :minimal)"] + args,
+        data = [":minimal"],
+    )
+    for name, args in [
+        ("minimal_magic_test", ["0", "55 46 32 0a 57 51 5d 9e"]),
+        ("minimal_address_test", ["12", "00 60 02 00"]),
+        ("minimal_family_test", ["28", "40 28 a5 ad"]),
+        ("minimal_payload_test", ["32", "00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f ff"]),
+        ("minimal_end_magic_test", ["508", "30 6f b1 0a"]),
+    ]
+]

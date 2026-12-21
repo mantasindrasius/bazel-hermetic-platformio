@@ -1,0 +1,27 @@
+module(name = "fixture_patch_unknown_board")
+
+bazel_dep(name = "bazel_hermetic_platformio", version = "0.0.0")
+local_path_override(
+    module_name = "bazel_hermetic_platformio",
+    path = "../../..",
+)
+
+bazel_dep(name = "bazel_cc_hermetic", version = "0.0.0")
+git_override(
+    module_name = "bazel_cc_hermetic",
+    commit = "b7d08c050f69ff80b3ee66dc7b5e1ef5fdaa93e2",
+    remote = "https://github.com/mantasindrasius/bazel-cc-hermetic.git",
+)
+
+bazel_dep(name = "bazel_arduino_framework", version = "0.0.0")
+git_override(
+    module_name = "bazel_arduino_framework",
+    commit = "6a57c868dcab66025233612b7552085bfd121ca4",
+    remote = "https://github.com/mantasindrasius/bazel-arduino-framework.git",
+)
+
+platformio = use_extension("@bazel_hermetic_platformio//platformio:extensions.bzl", "platformio")
+platformio.patch(
+    board = "no_such_board",
+    patches = ["//:fix.patch"],
+)

@@ -1,0 +1,97 @@
+load("@bazel_hermetic_platformio//platformio:defs.bzl", "pio_firmware")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+CHECKS = "@bazel_hermetic_platformio//tests/checks"
+
+# One env per catalogue board, the same sketch for each. A `platformio.ini`
+#   [env:heltec] board = heltec_wifi_lora_32_V3, framework = arduino
+# is the first one.
+[
+    pio_firmware(
+        name = board,
+        srcs = ["src/hello.cpp"],
+        board = board,
+        copts = ["-DPIO_EXAMPLE_BOARD=\\\"%s\\\"" % board],
+    )
+    for board in [
+        "heltec_wifi_lora_32_V3",
+        "lolin_s2_mini",
+        "esp32dev",
+        "adafruit_feather_nrf52840",
+        "disco_f407vg",
+    ]
+]
+
+# A board-specific framework library from the board's own repository.
+pio_firmware(
+    name = "feather_ble",
+    srcs = ["src/ble.cpp"],
+    board = "adafruit_feather_nrf52840",
+    deps = ["@adafruit_nrf52//:Bluefruit52Lib"],
+)
+
+# --- Image checks --------------------------------------------------------------
+# ESP: merged image (bootloader at the chip's offset, partition table at 0x8000,
+# app at 0x10000) and the app image, all with the ESP image magic 0xE9.
+ESP_CHECKS = [
+    ("heltec_wifi_lora_32_V3", "0x0"),
+    ("lolin_s2_mini", "0x1000"),
+    ("esp32dev", "0x1000"),
+]
+
+[
+    sh_test(
+        name = "%s_%s_test" % (board, what),
+        srcs = [CHECKS + ":bytes_at.sh"],
+        args = ["$(rootpath :%s)" % target, offset, want],
+        data = [":" + target],
+    )
+    for board, bootloader in ESP_CHECKS
+    for what, target, offset, want in [
+        ("bootloader_magic", board, bootloader, "e9"),
+        ("partitions_magic", board, "0x8000", "aa 50"),
+        ("merged_app_magic", board, "0x10000", "e9"),
+        ("app_magic", board + "_app", "0", "e9"),
+    ]
+]
+
+[
+    sh_test(
+        name = board + "_banner_test",
+        srcs = [CHECKS + ":contains_string.sh"],
+        args = [
+            "$(rootpath :%s)" % image,
+            "bazel-hermetic-platformio example " + board,
+        ],
+        data = [":" + image],
+    )
+    for board, image in [
+        ("heltec_wifi_lora_32_V3", "heltec_wifi_lora_32_V3_app"),
+        ("lolin_s2_mini", "lolin_s2_mini_app"),
+        ("esp32dev", "esp32dev_app"),
+        ("adafruit_feather_nrf52840", "adafruit_feather_nrf52840_uf2"),
+        ("disco_f407vg", "disco_f407vg_bin"),
+    ]
+]
+
+# nRF52840: the HEX starts at the S140 v6 app start (0x26000); the UF2 carries
+# the nRF52840 family and the same first address.
+[
+    sh_test(
+        name = name,
+        srcs = [CHECKS + ":bytes_at.sh"],
+        args = ["$(rootpath :%s)" % target, offset, want],
+        data = [":" + target],
+    )
+    for name, target, offset, want in [
+        ("feather_hex_base_test", "adafruit_feather_nrf52840", "0", "3a 30 32 30 30 30 30 30 34 30 30 30 32 46 38"),
+        ("feather_uf2_magic_test", "adafruit_feather_nrf52840_uf2", "0", "55 46 32 0a"),
+        ("feather_uf2_address_test", "adafruit_feather_nrf52840_uf2", "12", "00 60 02 00"),
+        ("feather_uf2_family_test", "adafruit_feather_nrf52840_uf2", "28", "40 28 a5 ad"),
+        ("feather_ble_uf2_family_test", "feather_ble_uf2", "28", "40 28 a5 ad"),
+        # STM32F407: flash at 0x08000000, the initial stack pointer at the top of
+        # the 128 KiB SRAM.
+        ("disco_hex_base_test", "disco_f407vg", "0", "3a 30 32 30 30 30 30 30 34 30 38 30 30 46 32"),
+        ("disco_bin_stack_test", "disco_f407vg_bin", "0", "00 00 02 20"),
+    ]
+]

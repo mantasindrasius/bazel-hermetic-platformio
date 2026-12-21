@@ -1,0 +1,15 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "esppart",
+    srcs = ["esppart.go"],
+    importpath = "github.com/mantasindrasius/bazel-hermetic-platformio/platformio/esppart",
+    visibility = ["//platformio:__subpackages__"],
+)
+
+go_test(
+    name = "esppart_test",
+    srcs = ["esppart_test.go"],
+    data = glob(["testdata/*"]),
+    embed = [":esppart"],
+)

@@ -1,0 +1,1 @@
+platformio.patch: unknown board 'no_such_board'

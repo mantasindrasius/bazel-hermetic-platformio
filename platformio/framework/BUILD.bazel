@@ -1,0 +1,48 @@
+# The portable framework libraries, for whichever catalogue board the target
+# platform is: `//platformio/framework:core`, `:SPI`, `:Wire` on every board,
+# `:WiFi`, `:FS` on the ESP32 family. A third-party library (an http_archive's
+# arduino_library) depends on these and compiles against the core of the
+# board it is linked into. Selection is by the board's cc.target, so the
+# catalogue keeps one board per cc.target.
+#
+# On a platform that is no catalogue board (the host, a foreign cc.target) the
+# libraries are incompatible: a dependent is skipped, never built against
+# another board's core.
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//platformio:boards.bzl", "BOARDS")
+load("//platformio/private:cc_target.bzl", "cc_target_constraint")
+
+package(default_visibility = ["//visibility:public"])
+
+[
+    config_setting(
+        name = "on_" + board,
+        constraint_values = [cc_target_constraint(entry.cc_target)],
+    )
+    for board, entry in BOARDS.items()
+]
+
+cc_library(
+    name = "no_board",
+    target_compatible_with = ["@platforms//:incompatible"],
+)
+
+_LIBRARIES = sorted({
+    lib: True
+    for entry in BOARDS.values()
+    for lib in entry.framework_libraries
+}.keys())
+
+[
+    alias(
+        name = lib,
+        actual = select(
+            {
+                ":on_" + board: "@{}//:{}".format(entry.repo, lib)
+                for board, entry in BOARDS.items()
+                if lib in entry.framework_libraries
+            } | {"//conditions:default": ":no_board"},
+        ),
+    )
+    for lib in _LIBRARIES
+]

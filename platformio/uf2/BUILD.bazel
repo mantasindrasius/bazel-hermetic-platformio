@@ -1,0 +1,14 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "uf2",
+    srcs = ["uf2.go"],
+    importpath = "github.com/mantasindrasius/bazel-hermetic-platformio/platformio/uf2",
+    visibility = ["//platformio:__subpackages__"],
+)
+
+go_test(
+    name = "uf2_test",
+    srcs = ["uf2_test.go"],
+    embed = [":uf2"],
+)

@@ -1,0 +1,7 @@
+load("@bazel_hermetic_platformio//platformio:defs.bzl", "pio_firmware")
+
+pio_firmware(
+    name = "firmware",
+    srcs = ["main.cpp"],
+    board = "no_such_board",
+)

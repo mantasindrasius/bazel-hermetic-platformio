@@ -1,0 +1,1 @@
+mod show_extension @bazel_hermetic_platformio//platformio:extensions.bzl%platformio
